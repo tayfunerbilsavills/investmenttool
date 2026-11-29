@@ -83,11 +83,13 @@ export function normalizeNutzung(raw: string, fallback = "Büro"): string {
   if (!s.trim()) return fallback;
   if (/^\s*sonstig/.test(s)) return "Sonstiges";
   if (/stellpl|tiefgarage|\btg\b|garage|parking|carport|pkw|außenstell|duplex/.test(s)) return "Stellplätze";
+  // Sammelkategorie "Handel / Gastro" ohne Detail → Einzelhandel
+  if (/handel\s*\/\s*gastro|einzelhandel\s*\/\s*gastronomie/.test(s)) return "Einzelhandel";
   if (/gastro|restaurant|caf[eé]|\bbar\b|imbiss|bistro|kantine|bäcker/.test(s)) return "Gastronomie";
   if (/wohn|whg|apartment|residential|\bwe\b|appartement/.test(s)) return "Wohnen";
   if (/praxis|arzt|ärzt|medizin|physio|klinik|zahn|therap|pflege/.test(s)) return "Praxis";
   if (/hotel|boarding/.test(s)) return "Hotel";
-  if (/lager|logistik|halle|storage|warehouse|produktion|werkstatt|archiv/.test(s)) return "Lager/Logistik";
+  if (/lager|logistik|halle|storage|warehouse|produktion|werkstatt|archiv|keller/.test(s)) return "Lager/Logistik";
   if (/laden|einzelhandel|retail|shop|verkauf|handel|markt|filiale|apotheke|store|bank/.test(s)) return "Einzelhandel";
   if (/büro|buero|office|verwaltung|kanzlei|agentur/.test(s)) return "Büro";
   return "Sonstiges";

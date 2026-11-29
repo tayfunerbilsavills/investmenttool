@@ -14,7 +14,7 @@ import { LEER_RE, SUMME_RE, normalizeNutzung, parseDate, parseNumber } from "./p
 export type Cell = string | number | boolean | Date | null | undefined;
 export type Row = Cell[];
 
-type Kind = "num" | "date" | "text" | "flag";
+type Kind = "num" | "date" | "text" | "flag" | "any";
 
 type Field =
   | "mieter"
@@ -62,15 +62,15 @@ const RULES: Rule[] = [
   { field: "mieteJahr", kind: "num", pos: [RENT_BASE, [PER_YEAR, 4], [/jahres(netto)?(kalt)?miete|\bjnkm\b/i, 6]], neg: [NOT_RENT, PER_MONTH, PER_QM] },
   { field: "mieteMonat", kind: "num", pos: [RENT_BASE, [PER_MONTH, 4], [/monatsmiete/i, 6]], neg: [NOT_RENT, PER_YEAR, PER_QM] },
   { field: "miete", kind: "num", pos: [RENT_BASE], neg: [NOT_RENT, PER_MONTH, PER_YEAR, PER_QM] },
-  { field: "flaeche", kind: "num", pos: [[/mietfläche|nutzfläche|wohnfläche|fläche|flaeche|\bm²|\bm2\b|\bqm\b|\bsqm\b|\barea\b|\bnfl\b|\bmf-?g\b|\bbgf\b|\bwfl\b|größe/i, 7]], neg: [/€|eur|miete(?!r)|preis|kosten|grundstück/i] },
+  { field: "flaeche", kind: "num", pos: [[/mietfläche|nutzfläche|wohnfläche|fläche|flaeche|\bm²|\bm2\b|\bqm\b|\bsqm\b|\barea\b|\bnfl\b|\bmf-?g\b|\bbgf\b|\bwfl\b|größe/i, 7], [/mietfläche|vermietbare fläche|nutzfläche|wohnfläche|^\s*fläche\s*(\(?m²\)?)?\s*$/i, 3]], neg: [/€|eur|miete(?!r)|preis|kosten|grundstück|nummer|\bnr\b|nr\.|nutzungsart|\bart\b|bezeichnung|anteil|%/i] },
   { field: "stueck", kind: "num", pos: [[/anzahl|stück|\bstk\b|\bqty\b/i, 3]], neg: [/fläche|flaeche/i] },
   { field: "einheitTyp", kind: "text", pos: [[/^\s*einheit\s*$|maßeinheit|mengeneinheit|^\s*unit\s*$|^\s*me\s*$/i, 6]] },
   { field: "leer", kind: "flag", pos: [[/leerstand|vermietungsstand|belegung|vacan|^\s*status\s*$|vermietet\s*\[/i, 7]], neg: [/beginn|ende|datum|seit|bis/i] },
   { field: "mieter", kind: "text", pos: [[/firmenname|mietername|^\s*mieter\s*$|mieter\b(?!.*(nr|nummer|fläche))|\btenant\b|vertragspartner|lessee|^\s*nutzer\s*$/i, 7], [/firma|\bname\b/i, 4]], neg: [/\bnr\b|nr\.|nummer|nutzungsart|einheit|stra(ß|ss)e|\bort\b|typ|kategorie/i] },
-  { field: "label", kind: "text", pos: [[/me-?bezeichnung|einheit\w*\s*-?\s*bezeichnung|bezeichnung\s*(der\s*)?(me|einheit)|lage im objekt|beschreibung|^\s*bezeichnung\s*$/i, 6]], neg: [/nutzungsart|kautionsart/i] },
-  { field: "nutzung", kind: "text", pos: [[/bezeichnung\s*nutzungsart|nutzungsart|^\s*nutzung|flächenart|art der fläche|\buse\b|kategorie|objektart|^\s*art\s*$|^\s*typ\s*$/i, 6], [/bezeichnung nutzung/i, 3]], neg: [/kaution|option|index/i] },
+  { field: "label", kind: "text", pos: [[/me-?bezeichnung|einheit\w*\s*-?\s*bezeichnung|bezeichnung\s*(der\s*)?(me|einheit)|lage im objekt|lagebezeichnung|beschreibung|^\s*bezeichnung\s*$/i, 6]], neg: [/nutzungsart|kautionsart|stadt|straße|strasse/i] },
+  { field: "nutzung", kind: "text", pos: [[/bezeichnung\s*nutzungsart|nutzungsart|^\s*nutzung|flächenart|art der fläche|\buse\b|kategorie|objektart|^\s*art\s*$|^\s*typ\s*$/i, 6], [/bezeichnung nutzung|unternutzung|teilnutzung|nutzungsart\s*\(detail/i, 3]], neg: [/kaution|option|index|mietanpassung|sicherheit/i] },
   { field: "geschoss", kind: "text", pos: [[/geschoss|etage|ebene|\bfloor\b|stockwerk|^\s*lage\s*$/i, 7]] },
-  { field: "einheitNr", kind: "text", pos: [[/me-?nr|einheitsnr|mieteinheit\w*\s*-?\s*nr|unit\s*id|^\s*nr\.?\s*$|\blfd\b|^\s*einheit\s*nr|^\s*whg/i, 4], [/^\s*einheit\s*$/i, 3]], neg: [/vertrag/i] },
+  { field: "einheitNr", kind: "any", pos: [[/me-?nr|einheitsnr|mieteinheit\w*\s*-?\s*nr|unit\s*id|^\s*nr\.?\s*$|\blfd\b|^\s*einheit\s*nr|^\s*whg|flächennummer|flächen-?nr/i, 5], [/^\s*einheit\s*$/i, 3]], neg: [/vertrag/i] },
   { field: "mietbeginn", kind: "date", pos: [[/mietbeginn|vertragsbeginn|mietvertrag\w*.*beginn|^\s*beginn|lease\s*start|übergabe|\bseit\b|\bab\b|\bvon\b/i, 6], [/beginn|start/i, 3]], neg: [/kaltmiete|nettomiete|netto.?miete|index|staffel|erhöhung/i] },
   { field: "mietende", kind: "date", pos: [[/mietende|vertragsende|mietvertrag\w*.*ende|laufzeit|befristet|expiry|lease\s*end|ablauf|fest\s*bis|^\s*ende|\bbis\b/i, 6], [/ende/i, 3]], neg: [/option|kündigung|break|index|staffel|leerstandsbeginn$/i] },
   { field: "option", kind: "date", pos: [[/sonderkünd|\bbreak\b|kündigungsdatum|kündigungsrecht|frühest\w* kündig|option\s*(zum|datum|bis)|^\s*option(en)?\s*$/i, 7]], neg: [/\[\s*[yj]\s*\/\s*n\s*\]|monat/i] },
@@ -148,6 +148,8 @@ function fit(p: Profile, kind: Kind): number {
       return p.text >= 0.5 ? 1 : p.num > 0.7 ? 0.1 : 0.5;
     case "flag":
       return p.flag >= 0.7 ? 1 : p.text >= 0.5 ? 0.6 : 0.1;
+    case "any":
+      return 1;
   }
 }
 
@@ -352,6 +354,13 @@ export function parseRentRoll(rows: Row[], fallbackNutzung = "Büro"): RentRollR
       sumRow = { flaeche: parseNumber(get(row, "flaeche")), miete: rowRentMonthly(row) };
       continue;
     }
+    // Summenzeile ohne Beschriftung: Zahlen, aber weder Mieter, Bezeichnung, Nutzung, Geschoss noch Nummer
+    const ident = (["mieter", "label", "nutzung", "geschoss", "einheitNr"] as Field[]).filter((f) => cols[f] != null);
+    if (units.length && ident.length >= 2 && ident.every((f) => !cellText(get(row, f)))) {
+      sumRow = { flaeche: parseNumber(get(row, "flaeche")), miete: rowRentMonthly(row) };
+      skipped++;
+      continue;
+    }
     let flaeche = parseNumber(get(row, "flaeche"));
     const stk = parseNumber(get(row, "stueck"));
     const nutzungRaw = cellText(get(row, "nutzung"));
@@ -405,7 +414,8 @@ export function parseRentRoll(rows: Row[], fallbackNutzung = "Büro"): RentRollR
       if (idxTxt && indexierung == null && !FLAG_NO.test(idxTxt)) {
         const name = cellText(get(row, "indexName"));
         const quote = parseNumber(get(row, "indexQuote"));
-        notes.push(`Index${name ? " " + name : FLAG_YES.test(idxTxt) ? "" : " " + idxTxt}${quote ? ` (${quote} % Weitergabe)` : ""}`);
+        const art = FLAG_YES.test(idxTxt) ? "Index" : idxTxt;
+        if (!/^keine/i.test(art)) notes.push(`${art}${name ? " " + name : ""}${quote ? ` (${quote} % Weitergabe)` : ""}`);
       }
       if (FLAG_YES.test(cellText(get(row, "staffel")))) notes.push("Staffelmiete");
       const om = parseNumber(get(row, "optionMonate"));

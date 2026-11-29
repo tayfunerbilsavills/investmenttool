@@ -166,3 +166,30 @@ test("ERP-Export (SAP/PM, 50+ Spalten): richtige Miet-, Mieter- und Leerstandssp
   assert.equal(e.mieteMonat, 1200);
   assert.deepEqual(r.warnings, []);
 });
+
+test("Realax-Export: Mietfläche statt Flächennummer, Summenzeile ohne Beschriftung", () => {
+  // Spaltenstruktur eines Realax-Exports, Werte erfunden
+  const H = ["Objektnummer", "(Lage) Stadt", "(Lage) Straße, Hausnummer", "Mieter", "Vertragsnummer", "Geschoss", "Zus. Lagebezeichnung", "Flächennummer", "Flächennutzungsart", "Flächenunternutzungsart", "Anzahl Stellplätze", "Mietfläche", "Leerstand", "Marktmiete EUR/m²/Monat", "Marktmiete EUR/Monat", "Sollst. Miete akt. Monat EUR", "Vertragl. Miete EUR/Monat", "Vertragl. Miete EUR/m²/Monat", "NK-Vorauszahlung EUR/Monat", "NK-Vorauszahl. EUR/Monat/m²", "USt. /EUR/Monat", "Miete gesamt /EUR/Monat", "Verwaltungskosten %", "Mietbeginn", "Mietende", "Restlaufzeit in Jahren", "Sonderkünd. Datum", "Art Mietanpassung"];
+  const r = (mieter: string, gs: string, lage: string, nr: number, art: string, unter: string, fl: number, leer: string, miete: number, nk: number, ende: string | null, opt: string | null, anp: string | null) =>
+    [9001, "Berlin", "Musterstr. 1", mieter, "9001.0001.01", gs, lage, nr, art, unter, null, fl, leer, 11, 11 * fl, miete, miete, fl ? Math.round((miete / fl) * 100) / 100 : 0, nk, 0, null, miete + nk, "3", "2020-01-01", ende, 3.5, opt, anp];
+  const rows = [
+    H,
+    r("Bank AG", "1. UG", "Keller Bank", 105, "Lager/Archiv/Keller", "Lager/Archiv/Keller", 140, "nein", 700, 0, "2028-09-30", null, "Indexierung"),
+    r("Bank AG", "EG", "EG Bank", 1005, "Handel / Gastro", "Handel", 285.5, "nein", 11000, 3000, "2028-09-30", null, "Indexierung"),
+    r("Dr. Praxis", "2. OG", "2. OG Hausnr. 54", 3009, "Büro", "Praxis", 460, "nein", 6900, 2070, "2034-10-31", "2030-10-31", "Staffelmiete"),
+    r("Café GmbH", "EG", "EG Gastronomie", 1004, "Handel / Gastro", "Gastronomie", 49.5, "nein", 2100, 500, "2030-11-30", null, null),
+    r("Leerstand Musterstr.", "1. OG", "Flurfläche", 30003, "Handel / Gastro", "Verkehrsfläche Handel", 13, "ja", 0, 0, null, null, null),
+    Array(H.length).fill(null),
+    [null, null, null, null, null, null, null, null, null, null, null, 948, 935, null, null, null, 20700, null, null, null, null, 26270],
+  ];
+  const res = parseRentRoll(rows as never)!;
+  assert.equal(res.units.length, 5); // Summenzeile ist keine Einheit
+  assert.deepEqual(res.units.map((u) => u.flaeche), [140, 285.5, 460, 49.5, 13]); // nicht 105, 1005, 3009 …
+  assert.deepEqual(res.units.map((u) => u.nutzung), ["Lager/Logistik", "Einzelhandel", "Praxis", "Gastronomie", "Einzelhandel"]);
+  assert.equal(res.units[1].mieteMonat, 11000); // Kaltmiete, nicht inkl. NK
+  assert.equal(res.units[2].option, "2030-10-31");
+  assert.equal(res.units[4].leer, true);
+  assert.match(res.units[2].notiz, /^3009 · 2\. OG Hausnr\. 54 · Staffelmiete$/);
+  assert.equal(res.sumRow?.flaeche, 948);
+  assert.equal(res.units.reduce((a, u) => a + u.flaeche, 0), 948);
+});
